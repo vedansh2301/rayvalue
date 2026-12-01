@@ -18,9 +18,9 @@ import { PLACE_PATH_RE } from '../places/config.ts';
 
 export const SITE_ORIGIN = 'https://rayvalue.com';
 
-export type PageType = 'pages' | 'calculators' | 'utilities' | 'cities' | 'articles' | 'places';
+export type PageType = 'pages' | 'calculators' | 'utilities' | 'cities' | 'articles' | 'places' | 'local-tools' | 'local-guides';
 /** Where an entry is listed in /llms.txt. */
-export type Section = 'home' | 'calculators' | 'utilities' | 'cities' | 'places' | 'guides' | 'blog' | 'tax' | 'about';
+export type Section = 'home' | 'calculators' | 'utilities' | 'cities' | 'places' | 'guides' | 'blog' | 'tax' | 'about' | 'local-guides';
 /** 'us', 'global', or the URL segment of another country (ISO2 lowercase; GB is 'uk'). */
 export type Country = string;
 
@@ -83,9 +83,13 @@ const CITY_RE = /^\/us\/solar-payback\/(florida|california)\/[a-z0-9-]+$/;
 /** Non-US article and article-index paths: /<cc>/guides, /<cc>/blog/<slug>, ... (cc is a URL segment, never 'us'). */
 const INTL_ARTICLE_RE = /^\/(?!us\/)([a-z]{2})\/(guides|blog)(\/[a-z0-9-]+)?$/;
 
+const LOCAL_RE = /^\/solar-tools\/([a-z]{2})\/[a-z0-9-]+(?:\/[a-z0-9-]+\/(production-calculator|solar-quote-guide))?$/;
+
 /** Which sitemap type a path belongs to. */
 export function pageTypeOf(rawPath: string): PageType {
   const path = normalize(rawPath);
+  const local = LOCAL_RE.exec(path);
+  if (local) return local[2] === 'production-calculator' ? 'local-tools' : 'local-guides';
   if (CALC_RE.test(path)) return 'calculators';
   if (utilityPaths.has(path)) return 'utilities';
   if (CITY_RE.test(path)) return 'cities';
@@ -97,6 +101,8 @@ export function pageTypeOf(rawPath: string): PageType {
 
 export const countryOf = (rawPath: string): Country => {
   const path = normalize(rawPath);
+  const local = LOCAL_RE.exec(path);
+  if (local) return local[1]!;
   const intl = INTL_ARTICLE_RE.exec(path);
   if (intl) return intl[1]!;
   const place = PLACE_PATH_RE.exec(path);
@@ -106,7 +112,7 @@ export const countryOf = (rawPath: string): Country => {
 
 /** sitemap file name for a (country, type) pair. */
 export const sitemapFileName = (country: Country, type: PageType): string => `sitemap-${country}-${type}.xml`;
-export const SITEMAP_FILE_RE = /^sitemap-(us|global|[a-z]{2})-(pages|calculators|utilities|cities|articles|places)\.xml$/;
+export const SITEMAP_FILE_RE = /^sitemap-(us|global|[a-z]{2})-(pages|calculators|utilities|cities|articles|places|local-tools|local-guides)\.xml$/;
 
 export const absoluteUrl = (path: string, origin = SITE_ORIGIN): string => `${origin}${path}`;
 

@@ -1,0 +1,34 @@
+---
+export const prerender = false;
+
+import LocalSolarResource from '../../../../../components/places/LocalSolarResource.astro';
+import PlaceNotFound from '../../../../../components/places/PlaceNotFound.astro';
+import { DB_PAGE_CACHE_HEADERS } from '../../../../../lib/db/repo';
+import { loadResourceRegion } from '../../../../../lib/places/solar-resource-data';
+import { comparableModels, resourceRegionPath } from '../../../../../lib/places/solar-resources';
+import { buildPlaceView } from '../../../../../lib/places/view';
+
+const { cc = '', region = '', city, resource } = Astro.params;
+const isCalculator = resource === 'production-calculator';
+const data = isCalculator || resource === 'solar-quote-guide' ? await loadResourceRegion(cc, region) : null;
+const row = data?.status === 'ok' ? data.models.find((model) => model.place.slug === city) : null;
+const groups = data?.status === 'ok' ? comparableModels(data.models) : [];
+const cohort = row ? groups.find((group) => group.includes(row)) : null;
+const comparisonHref = data?.status === 'ok' && cohort ? resourceRegionPath(data.country, data.region.slug) : null;
+const comparableRange = cohort ? [cohort.at(-1)!.season.annual, cohort[0]!.season.annual] as const : null;
+const view = row && data?.status === 'ok' ? buildPlaceView(row.place, data.region) : null;
+if (data?.status === 'unavailable') {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else if (!row || !view) {
+  Astro.response.status = 404;
+} else {
+  for (const [k, v] of Object.entries(DB_PAGE_CACHE_HEADERS)) Astro.response.headers.set(k, v);
+}
+---
+{row && view && data?.status === 'ok' ? (
+  <LocalSolarResource row={row} placeView={view} country={data.country} isCalculator={isCalculator}
+    comparisonHref={comparisonHref} comparableRange={comparableRange} />
+) : (
+  <PlaceNotFound country={data?.status === 'ok' ? data.country : null} unavailable={data?.status === 'unavailable'} path={Astro.url.pathname} />
+)}

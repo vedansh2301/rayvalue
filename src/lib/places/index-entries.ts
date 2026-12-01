@@ -9,6 +9,8 @@ import type { IndexEntry } from '../seo/site-index.ts';
 import { isRegionPage, placeCountryByCode, placePath, regionHubPath } from './config.ts';
 import { evaluatePlace, hubRenders } from './gate.ts';
 import { PLACE_TEXT } from './i18n.ts';
+import { resourceCopy } from './solar-resource-copy.ts';
+import { comparableModels, resourceModel, resourceRegionPath } from './solar-resources.ts';
 import { loadPlaceRegions, loadPublishedPlaces, type PlacesRepoDeps } from './repo.ts';
 import type { PlaceRegion, PlaceWithFacts } from './schema.ts';
 
@@ -41,6 +43,31 @@ export function placeIndexEntries(regions: readonly PlaceRegion[], places: reado
   }
   for (const g of byRegion.values()) {
     const country = placeCountryByCode(g.region.country);
+    if (country) {
+      const copy = resourceCopy(country);
+      const models = g.places.flatMap((p) => resourceModel(country, g.region, p) ?? []);
+      const groups = comparableModels(models);
+      const cohortStamp = new Map(groups.flatMap((group) => {
+        const date = maxDate(...group.map((m) => m.lastmod));
+        return group.map((m) => [m.guideHref, date] as const);
+      }));
+      for (const model of models) {
+        out.push(
+          { path: model.calcHref, country: country.segment, type: 'local-tools', section: 'calculators',
+            lastmod: model.lastmod, title: `${copy.calc} · ${model.place.name}`, summary: copy.calcIntro,
+            name: model.place.name, region: g.region.name, sources: [{ url: model.source, checkedOn: model.checked }] },
+          { path: model.guideHref, country: country.segment, type: 'local-guides', section: 'local-guides',
+            lastmod: cohortStamp.get(model.guideHref) ?? model.lastmod, title: `${copy.guide} · ${model.place.name}`, summary: copy.guideIntro,
+            name: model.place.name, region: g.region.name, sources: [{ url: model.source, checkedOn: model.checked }] },
+        );
+      }
+      const ranked = groups.flat();
+      if (ranked.length) out.push({
+        path: resourceRegionPath(country, g.region.slug), country: country.segment, type: 'local-guides',
+        section: 'local-guides', lastmod: maxDate(...ranked.map((m) => m.lastmod)),
+        title: `${copy.comparison} · ${g.region.name}`, summary: copy.comparisonIntro, region: g.region.name,
+      });
+    }
     // A county page (IE) already occupies the hub URL, so no separate hub entry is listed for that region.
     if (!country || !hubRenders(g.places.length) || g.places.some((p) => isRegionPage(country, g.region.slug, p.slug))) continue;
     const text = PLACE_TEXT[country.code];

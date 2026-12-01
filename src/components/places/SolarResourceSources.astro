@@ -1,0 +1,16 @@
+---
+import type { PlaceCountry } from '../../lib/places/config';
+import { formatDate } from '../../lib/places/format';
+import { resourceCopy } from '../../lib/places/solar-resource-copy';
+import type { ResourceModel } from '../../lib/places/solar-resources';
+interface Props { row: ResourceModel; country: PlaceCountry }
+const { row, country } = Astro.props;
+const t = resourceCopy(country);
+const model = [row.model.db, row.model.tilt === null ? null : `${row.model.tilt}°`, row.model.azimuth === null ? null : `${row.model.azimuth}°`, row.model.loss === null ? null : `${row.model.loss}%`].filter(Boolean);
+---
+<section aria-labelledby="model-sources">
+  <h2 id="model-sources">{t.sources}</h2>
+  <p>{t.assumptions}</p>
+  <p><a href={row.source}>{row.publisher}</a> · {t.checked} <time datetime={row.checked}>{formatDate(row.checked, country.locale)}</time></p>
+  <p>{t.model}<br />{model.join(' · ')}</p>
+</section>

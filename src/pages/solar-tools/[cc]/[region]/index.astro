@@ -1,0 +1,62 @@
+---
+export const prerender = false;
+
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../../components/Breadcrumbs.astro';
+import PlaceNotFound from '../../../../components/places/PlaceNotFound.astro';
+import { DB_PAGE_CACHE_HEADERS } from '../../../../lib/db/repo';
+import { regionHubPath } from '../../../../lib/places/config';
+import { formatDate, formatNumber, monthLabels } from '../../../../lib/places/format';
+import { PLACE_TEXT } from '../../../../lib/places/i18n';
+import { capacityUnit, resourceCopy } from '../../../../lib/places/solar-resource-copy';
+import { loadResourceRegion } from '../../../../lib/places/solar-resource-data';
+import { comparableModels, resourceRegionPath } from '../../../../lib/places/solar-resources';
+
+const { cc = '', region = '' } = Astro.params;
+const data = await loadResourceRegion(cc, region);
+const groups = data.status === 'ok' ? comparableModels(data.models) : [];
+const country = data.status === 'ok' ? data.country : null;
+const t = country ? resourceCopy(country) : null;
+const title = data.status === 'ok' && t ? `${t.comparison} · ${data.region.name}` : '';
+const months = country ? monthLabels(country.locale) : [];
+const monthsName = (indices: number[]) => indices.map((index) => months[index]).join(' · ');
+if (data.status === 'unavailable') {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else if (!groups.length) {
+  Astro.response.status = 404;
+} else {
+  for (const [k, v] of Object.entries(DB_PAGE_CACHE_HEADERS)) Astro.response.headers.set(k, v);
+}
+---
+{data.status === 'ok' && country && t && groups.length > 0 ? (
+  <BaseLayout title={title} description={`${data.region.name}. ${t.comparisonIntro}`} path={resourceRegionPath(country, region)} lang={country.htmlLang}>
+    <article class="page">
+      <Breadcrumbs items={[{ label: PLACE_TEXT[country.code].home, href: `/${country.segment}` }, { label: data.region.name, href: regionHubPath(country, region) }, { label: t.comparison }]} />
+      <h1 class="!mt-4">{title}</h1>
+      <p>{t.comparisonIntro}</p>
+      {groups.map((group) => (
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-label={group[0]!.model.db}>
+          <table>
+            <caption class="text-left">{group[0]!.publisher} · {group[0]!.model.db} · kWh/{capacityUnit(country)}</caption>
+            <thead><tr><th scope="col">{t.place}</th><th scope="col">{t.annual}</th><th scope="col">{t.low}</th><th scope="col">{t.sources}</th></tr></thead>
+            <tbody>
+              {group.map((row) => (
+                <tr>
+                  <th scope="row"><a href={row.placeHref}>{row.place.name}</a><br /><a class="text-sm" href={row.calcHref}>{t.calc}</a><br /><a class="text-sm" href={row.guideHref}>{t.guide}</a></th>
+                  <td>{formatNumber(row.season.annual, country.locale, 0)}</td>
+                  <td>{formatNumber(row.season.low, country.locale, 0)}<br /><span class="text-sm">{monthsName(row.season.lowMonths)}</span></td>
+                  <td><a href={row.source}>{row.publisher}</a><br /><time datetime={row.checked}>{formatDate(row.checked, country.locale)}</time></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <h2>{t.sources}</h2>
+      <p>{t.assumptions}</p>
+    </article>
+  </BaseLayout>
+) : (
+  <PlaceNotFound country={country} unavailable={data.status === 'unavailable'} path={Astro.url.pathname} />
+)}

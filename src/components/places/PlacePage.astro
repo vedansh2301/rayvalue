@@ -8,18 +8,22 @@ import Breadcrumbs from '../Breadcrumbs.astro';
 import KeyNumbers from '../seo/KeyNumbers.astro';
 import ProductionChart from '../city/ProductionChart.astro';
 import CountryCalcCta from '../seo/CountryCalcCta.astro';
+import { resourceCopy } from '../../lib/places/solar-resource-copy';
+import type { PlaceRouteData } from '../../lib/places/page-data';
 import type { PlaceView } from '../../lib/places/view';
 
 interface Props {
   view: PlaceView;
+  localLinks?: PlaceRouteData['localLinks'];
   /** Link to the region hub, or null while that hub does not exist (fewer than MIN_HUB_PLACES published places). */
   hubHref: string | null;
   others: { name: string; href: string }[];
   articles: { title: string; href: string }[];
   articlesIndexHref: string;
 }
-const { view, hubHref, others, articles, articlesIndexHref } = Astro.props;
+const { view, hubHref, others, articles, articlesIndexHref, localLinks } = Astro.props;
 const t = view.text;
+const tools = resourceCopy(view.country);
 const crumbs = [
   { label: t.home, href: `/${view.path.split('/')[1]}` },
   ...(view.isRegionPage ? [] : hubHref ? [{ label: view.regionName, href: hubHref }] : [{ label: view.regionName }]),
@@ -32,6 +36,12 @@ const kn = { source: t.source, ourData: t.sourceOurData, checked: t.checked, fig
     <Breadcrumbs items={crumbs} />
     <h1 class="!mt-4">{view.h1}</h1>
     <p>{view.intro}</p>
+
+    {localLinks && <ul>
+      <li><a href={localLinks.calc}>{tools.calc} · {view.name}</a></li>
+      <li><a href={localLinks.guide}>{tools.guide} · {view.name}</a></li>
+      {localLinks.comparison && <li><a href={localLinks.comparison}>{tools.comparison} · {view.regionName}</a></li>}
+    </ul>}
 
     <KeyNumbers id="key-numbers-h" heading={view.keyNumbersHeading} block={view.keyNumbers} labels={kn} />
 

@@ -1,0 +1,142 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../Breadcrumbs.astro';
+import CountryCalcCta from '../seo/CountryCalcCta.astro';
+import SolarResourceSources from './SolarResourceSources.astro';
+import { annualScenarioSpan, productionAtSize } from '../../lib/calc/local-production';
+import type { PlaceCountry } from '../../lib/places/config';
+import { monthLabels, formatNumber } from '../../lib/places/format';
+import { capacityUnit, resourceCopy } from '../../lib/places/solar-resource-copy';
+import type { ResourceModel } from '../../lib/places/solar-resources';
+import type { PlaceView } from '../../lib/places/view';
+
+interface Props {
+  row: ResourceModel;
+  country: PlaceCountry;
+  isCalculator: boolean;
+  comparisonHref: string | null;
+  comparableRange: readonly [number, number] | null;
+  placeView: PlaceView;
+}
+const { row, country, isCalculator, comparisonHref, comparableRange, placeView } = Astro.props;
+const t = resourceCopy(country);
+const place = row.place.name;
+const unit = capacityUnit(country);
+const label = isCalculator ? t.calc : t.guide;
+const title = `${label} · ${place}`;
+const description = isCalculator ? t.calcIntro : t.guideIntro;
+const path = isCalculator ? row.calcHref : row.guideHref;
+const months = monthLabels(country.locale);
+const lowMonths = row.season.lowMonths.map((i) => months[i]).join(' · ');
+const annual = formatNumber(row.season.annual, country.locale, 0);
+const low = formatNumber(row.season.low, country.locale, 0);
+const share = new Intl.NumberFormat(country.locale, { style: 'percent', maximumFractionDigits: 0 }).format(row.season.lowShare);
+const formats = (v: number) => formatNumber(v, country.locale, 0);
+const defaultA = productionAtSize(row.monthly, 1)!;
+const defaultB = productionAtSize(row.monthly, 2)!;
+const initialSpan = annualScenarioSpan(defaultA.annual, defaultB.annual).map(formats).join('–');
+const context = placeView.sections.filter((s) => s.id !== 'yield' && s.lines.some((l) => l.source));
+---
+<BaseLayout title={title} description={`${place}. ${description}`} path={path} lang={country.htmlLang} modifiedTime={row.lastmod ? new Date(row.lastmod) : undefined}>
+  <article class="page">
+    <Breadcrumbs items={[{ label: placeView.text.home, href: `/${country.segment}` }, { label: place, href: row.placeHref }, { label }]} />
+    <h1 class="!mt-4">{title}</h1>
+    <p>{description}</p>
+    <dl class="not-prose grid gap-3 sm:grid-cols-3">
+      <div class="rounded-lg border border-stone-200 bg-white p-4">
+        <dt>{t.annual}</dt><dd class="text-lg font-semibold">{annual} kWh/{unit}</dd>
+      </div>
+      <div class="rounded-lg border border-stone-200 bg-white p-4">
+        <dt>{t.low} · {lowMonths}</dt><dd class="text-lg font-semibold">{low} kWh/{unit}</dd>
+        <dd class="text-sm">{share} · {t.share}</dd>
+      </div>
+      <div class="rounded-lg border border-stone-200 bg-white p-4">
+        <dt>{t.peak}</dt><dd class="text-lg font-semibold">{months[row.season.peakMonth]}</dd>
+      </div>
+    </dl>
+
+    {isCalculator ? (
+      <div id="local-output" data-monthly={JSON.stringify(row.monthly)} data-locale={country.locale} data-invalid={t.invalid}>
+        <fieldset class="not-prose mt-6 grid gap-4 sm:grid-cols-2">
+          <legend class="mb-2 font-semibold">{t.capacity} ({unit})</legend>
+          <label for="size-a">{t.quoteA}<input class="mt-1 block w-full rounded border border-stone-400 p-2" id="size-a" type="number" inputmode="decimal" min="0.01" step="any" value="1" required /></label>
+          <label for="size-b">{t.quoteB}<input class="mt-1 block w-full rounded border border-stone-400 p-2" id="size-b" type="number" inputmode="decimal" min="0.01" step="any" value="2" required /></label>
+        </fieldset>
+        <p class="text-sm">{t.example}</p>
+        <p aria-live="polite">{t.span} <strong id="output-span">{initialSpan}</strong> kWh</p>
+        <p class="text-sm" role="status" id="output-status"></p>
+        <table>
+          <caption class="text-left text-sm">{t.place} · {place}</caption>
+          <thead><tr><th scope="col">{t.month}</th><th scope="col">{t.quoteA} (kWh)</th><th scope="col">{t.quoteB} (kWh)</th></tr></thead>
+          <tbody>
+            {months.map((month, i) => <tr><th scope="row">{month}</th><td data-output="a">{formats(defaultA.monthly[i]!)}</td><td data-output="b">{formats(defaultB.monthly[i]!)}</td></tr>)}
+          </tbody>
+          <tfoot><tr><th scope="row">{t.annual}</th><td data-output="a">{formats(defaultA.annual)}</td><td data-output="b">{formats(defaultB.annual)}</td></tr></tfoot>
+        </table>
+      </div>
+    ) : (
+      <>
+        {comparableRange && comparisonHref && <p><a href={comparisonHref}>{t.benchmark} · {placeView.regionName}</a> <strong>{comparableRange.map(formats).join('–')} kWh/{unit}</strong></p>}
+        <section aria-labelledby="quote-checklist">
+          <h2 id="quote-checklist">{t.check}</h2>
+          <ol>{t.actions.map((item) => <li>{item}</li>)}</ol>
+        </section>
+        <section aria-labelledby="local-context">
+          <h2 id="local-context">{t.local}</h2>
+          <p>{t.context}</p>
+          {context.map((s) => (
+            <>
+              <h3>{s.heading}</h3>
+              {s.intro && <p>{s.intro}</p>}
+              <dl class="not-prose grid gap-3 sm:grid-cols-2">
+                {s.lines.filter((l) => l.source).map((l) => (
+                  <div class="rounded-lg border border-stone-200 bg-white p-4">
+                    <dt>{l.label}</dt>
+                    <dd class="font-semibold">{l.value}</dd>
+                    {l.note && <dd class="text-sm">{l.note}</dd>}
+                    <dd class="text-sm"><a href={l.source!.url}>{l.source!.label}</a>{l.checkedOn && <> · {l.checkedOn}</>}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ))}
+        </section>
+      </>
+    )}
+
+    <SolarResourceSources row={row} country={country} />
+    <ul>
+      <li><a href={isCalculator ? row.guideHref : row.calcHref}>{isCalculator ? t.guide : t.calc} · {place}</a></li>
+      {comparisonHref && <li><a href={comparisonHref}>{t.comparison} · {placeView.regionName}</a></li>}
+      <li><a href={row.placeHref}>{placeView.h1}</a></li>
+    </ul>
+    <CountryCalcCta country={country.code} place="end" />
+  </article>
+</BaseLayout>
+<script>
+  import { annualScenarioSpan, productionAtSize } from '../../lib/calc/local-production';
+  const panel = document.querySelector<HTMLElement>('#local-output');
+  if (panel) {
+    const monthly = JSON.parse(panel.dataset.monthly ?? '[]') as number[];
+    const formatter = new Intl.NumberFormat(panel.dataset.locale, { maximumFractionDigits: 0 });
+    const span = panel.querySelector<HTMLElement>('#output-span')!;
+    const status = panel.querySelector<HTMLElement>('#output-status')!;
+    const a = panel.querySelector<HTMLInputElement>('#size-a')!;
+    const b = panel.querySelector<HTMLInputElement>('#size-b')!;
+    const cols = [panel.querySelectorAll('[data-output="a"]'), panel.querySelectorAll('[data-output="b"]')];
+    function update() {
+      const estimates = [a, b].map((input) => input.validity.valid ? productionAtSize(monthly, input.valueAsNumber) : null);
+      const [estimateA, estimateB] = estimates;
+      span.textContent = estimateA && estimateB
+        ? annualScenarioSpan(estimateA.annual, estimateB.annual).map((v) => formatter.format(v)).join('–')
+        : '—';
+      status.textContent = estimates.every(Boolean) ? '' : panel!.dataset.invalid ?? '';
+      estimates.forEach((estimate, i) => {
+        const values = estimate ? [...estimate.monthly, estimate.annual] : [];
+        cols[i]!.forEach((cell, j) => { cell.textContent = values[j] === undefined ? '—' : formatter.format(values[j]!); });
+      });
+    }
+    a.addEventListener('input', update);
+    b.addEventListener('input', update);
+  }
+</script>

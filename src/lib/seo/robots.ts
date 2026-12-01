@@ -35,8 +35,11 @@ export const AI_AND_SEARCH_AGENTS: readonly string[] = [
   'ChatGPT-User',
   'ClaudeBot',
   'Claude-SearchBot',
+  'Claude-User',
   'PerplexityBot',
+  'Perplexity-User',
   'Google-Extended',
+  'Applebot',
   'Applebot-Extended',
   'CCBot',
 ];

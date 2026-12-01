@@ -6,6 +6,7 @@
 import { isRegionPage, placeCountryForRoute, placePath, regionHubPath } from './config.ts';
 import { evaluatePlace, hubRenders } from './gate.ts';
 import { loadPlaceRegions, loadPublishedPlaces, type PlacesRepoDeps } from './repo.ts';
+import { comparableModels, resourceModel, resourceRegionPath } from './solar-resources.ts';
 import { resolvePlaceRoute, type PlaceRoute, type RouteParams } from './resolve.ts';
 
 export interface PlaceRouteData {
@@ -15,6 +16,7 @@ export interface PlaceRouteData {
   others: { name: string; href: string }[];
   /** Region hub link, when that hub exists. */
   hubHref: string | null;
+  localLinks?: { calc: string; guide: string; comparison: string | null };
 }
 export type PlaceRouteResult = PlaceRouteData | { status: 'unavailable' };
 
@@ -45,5 +47,9 @@ export async function loadPlaceRoute(params: RouteParams, deps: PlacesRepoDeps =
   const regionPageRenders = renderable.some((p) => isRegionPage(country, region.slug, p.slug));
   const onRegionPage = route.kind === 'place' && route.view.isRegionPage;
   const hubHref = !onRegionPage && (regionPageRenders || hubRenders(renderable.length)) ? regionHubPath(country, region.slug) : null;
-  return { status: 'ok', route, others, hubHref };
+  const model = route.kind === 'place' ? renderable.find((p) => p.slug === here) : undefined;
+  const local = model ? resourceModel(country, region, model) : null;
+  const comparison = local && comparableModels(renderable.flatMap((p) => resourceModel(country, region, p) ?? [])).length
+    ? resourceRegionPath(country, region.slug) : null;
+  return { status: 'ok', route, others, hubHref, ...(local ? { localLinks: { calc: local.calcHref, guide: local.guideHref, comparison } } : {}) };
 }

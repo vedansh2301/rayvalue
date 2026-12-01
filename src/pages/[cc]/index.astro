@@ -27,6 +27,7 @@ const [guides, posts] = await Promise.all([live('guides').then(newest), live('bl
 
 const places = await loadPlaceIndexEntries();
 const placeEntries = places.ok ? places.value.filter((e) => e.country === seg && e.type === 'places') : [];
+const comparisons = places.ok ? places.value.filter((e) => e.country === seg && e.type === 'local-guides' && !e.name) : [];
 const hubs = placeEntries.filter((e) => e.placeKind === 'hub');
 const placeCount = placeEntries.filter((e) => e.placeKind === 'place').length;
 
@@ -98,6 +99,15 @@ const link = 'text-sun-ink underline underline-offset-4 hover:text-stone-900';
                 </a>
               </li>
             ))}
+          </ul>
+        </section>
+      )}
+
+      {comparisons.length > 0 && (
+        <section class="mt-12" aria-labelledby="hub-local-comparisons">
+          <h2 id="hub-local-comparisons" class={h2}>{comparisons[0]!.title.split(' · ')[0]}</h2>
+          <ul class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {comparisons.map((entry) => <li><a class={link} href={entry.path}>{entry.region}</a></li>)}
           </ul>
         </section>
       )}

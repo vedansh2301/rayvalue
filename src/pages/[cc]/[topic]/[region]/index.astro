@@ -33,7 +33,7 @@ const articles = view
   : [];
 ---
 {view && data.status === 'ok' ? (
-  <PlacePage view={view} hubHref={data.hubHref} others={data.others} articles={articles} articlesIndexHref={articleIndexPath('guides', view.country.articleCountry)} />
+  <PlacePage localLinks={data.localLinks} view={view} hubHref={data.hubHref} others={data.others} articles={articles} articlesIndexHref={articleIndexPath('guides', view.country.articleCountry)} />
 ) : hub ? (
   <PlaceHub hub={hub} />
 ) : (

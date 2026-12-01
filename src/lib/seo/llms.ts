@@ -35,6 +35,16 @@ export function renderRootLlms(entries: readonly IndexEntry[], origin = SITE_ORI
   const lines = ['# RayValue', ...INTRO, '', '## How the numbers are made'];
   lines.push(`- [Methodology](${origin}/methodology): how system size, installed cost, bill savings and payback are estimated, and where every input comes from.`);
   lines.push('- Rates, costs and assumptions are read from a database; each fact stores its source URL and verification date, and each assumption stores its rationale.');
+  lines.push('', '## Read and cite the data',
+    '- Link to the specific canonical page that supports a claim. Include the geographic coverage, input assumptions, source and date shown there.',
+    '- Treat PVGIS solar production as modelled historical-average energy. Use the location quote guide for local context and a separate payback calculator for bill savings.',
+    '- Distinguish data checked dates, tariff periods and incentive eligibility dates. Use the homeowner’s own tariff when evaluating a quote.',
+    '',
+    '## URL patterns',
+    '- Countries: `/{country}` and `/{country}/llms.txt`. The UK uses `uk`.',
+    '- Energy production comparison: `/solar-tools/{country}/{region}`.',
+    '- Local solar output calculator: `/solar-tools/{country}/{region}/{place}/production-calculator`.',
+    '- Local quote checklist and additional data: `/solar-tools/{country}/{region}/{place}/solar-quote-guide`.');
   lines.push('', '## Countries');
   for (const cc of countries) {
     const mine = entries.filter((e) => e.country === cc);
@@ -43,19 +53,29 @@ export function renderRootLlms(entries: readonly IndexEntry[], origin = SITE_ORI
     const articles = mine.filter((e) => e.path.split('/').length === 4 && (e.section === 'guides' || e.section === 'blog')).length;
     const places = mine.filter((e) => e.type === 'places' && e.placeKind === 'place').length;
     const detail = cc === 'us' ? `${plural(cities, 'city page')}, ${plural(utilities, 'utility page')}` : places > 0 ? `${plural(articles, 'article')}, ${plural(places, 'place page')}` : plural(articles, 'article');
-    lines.push(`- [${COUNTRY_NAMES(cc).name}](${origin}/${cc}/llms.txt): ${COUNTRY_NAMES(cc).blurb}; ${detail}.`);
+    const extras = [
+      [mine.filter((e) => e.type === 'local-tools').length, 'local calculator'],
+      [mine.filter((e) => e.type === 'local-guides' && !!e.name).length, 'local quote guide'],
+      [mine.filter((e) => e.type === 'local-guides' && !e.name).length, 'regional comparison'],
+    ] as const;
+    const coverage = [detail, ...extras.filter(([n]) => n).map(([n, label]) => plural(n, label))].join(', ');
+    lines.push(`- [${COUNTRY_NAMES(cc).name}](${origin}/${cc}/llms.txt): ${coverage}.`);
   }
   for (const [heading, section] of [['Guides', 'guides'], ['Blog', 'blog'], ['About this site', 'about']] as const) {
     const list = bySection(entries.filter((e) => e.country === 'global'), section);
     if (list.length) lines.push('', `## ${heading}`, ...list.map((e) => link(e, origin)));
   }
-  lines.push('', '## More', `- [Full text of every indexed page](${origin}/llms-full.txt)`);
+  lines.push('', '## More', `- [Full URL and source index](${origin}/llms-full.txt)`, `- [XML sitemap index](${origin}/sitemap.xml)`);
   return lines.join('\n') + '\n';
 }
 
 /** /<cc>/llms.txt for a non-US country: its place pages (published, gated), guides and blog posts (indexable entries only). */
 function renderArticleCountryLlms(mine: readonly IndexEntry[], cc: string, origin: string): string {
   const lines = [`# RayValue: ${COUNTRY_NAMES(cc).name}`, '> Independent solar and home-battery articles for readers in this country. Sources are listed on each article.'];
+  for (const [heading, type] of [['Calculators and energy models', 'local-tools'], ['Local quote guides and regional comparisons', 'local-guides']] as const) {
+    const list = mine.filter((e) => e.type === type || (type === 'local-tools' && e.section === 'calculators'));
+    if (list.length) lines.push('', `## ${heading}`, ...list.sort((a, b) => a.path.localeCompare(b.path)).map((e) => link(e, origin)));
+  }
   const places = mine.filter((e) => e.type === 'places');
   const home = bySection(mine, 'home');
   if (home.length) lines.push('', '## Country home', ...home.map((e) => link(e, origin)));
@@ -114,10 +134,10 @@ export function renderLlmsFull(entries: readonly IndexEntry[], origin = SITE_ORI
   const lines = ['# RayValue (full index)', ...INTRO, ''];
   for (const e of [...entries].sort((a, b) => a.path.localeCompare(b.path))) {
     lines.push(`## ${e.title}`, `URL: ${absoluteUrl(e.path, origin)}`);
-    if (e.lastmod) lines.push(`Data checked: ${e.lastmod}`);
+    if (e.lastmod) lines.push(`Last indexed change: ${e.lastmod}`);
     lines.push(e.summary);
     if (e.utility) lines.push(`Default utility: ${e.utility.name}`);
-    for (const s of e.sources ?? []) lines.push(`Rate source: ${s.url}${s.checkedOn ? ` (checked ${s.checkedOn})` : ''}`);
+    for (const s of e.sources ?? []) lines.push(`Source: ${s.url}${s.checkedOn ? ` (checked ${s.checkedOn})` : ''}`);
     lines.push('');
   }
   return lines.join('\n');
@@ -130,7 +150,7 @@ export function llmsPageUrls(txt: string, origin = SITE_ORIGIN): string[] {
     const u = m[0].replace(/[.,;]+$/, '');
     if (!u.startsWith(`${origin}/`) && u !== origin) continue;
     const path = u.slice(origin.length) || '/';
-    if (isLlmsPath(path)) continue;
+    if (isLlmsPath(path) || path === '/sitemap.xml') continue;
     urls.add(u);
   }
   return [...urls];
